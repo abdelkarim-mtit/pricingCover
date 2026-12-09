@@ -5,6 +5,7 @@ import {
   LineChart,
   LogOut,
   Moon,
+  Package,
   Search,
   Settings,
   Sun,
@@ -21,6 +22,7 @@ type NavEntry = { to: string; label: string; icon: LucideIcon }
 
 const NAV_ITEMS: NavEntry[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/products', label: 'Products', icon: Package },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/favorites', label: 'Favorites', icon: Heart },
   { to: '/monitoring', label: 'Monitoring', icon: Activity },

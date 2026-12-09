@@ -7,11 +7,29 @@ from typing import Any
 
 from connectors.base import Connector, SearchQuery
 from services.normalize import infer_category, to_listing_row
+from services.product_key import parse_product
 from services.rates import EurRates
 from services.supabase_client import SupabaseRest
 from services.util import now_iso
 
 log = logging.getLogger(__name__)
+
+
+def _product_row(identity: Any) -> dict[str, Any]:
+    """A `products` table row from a parsed ProductIdentity."""
+    return {
+        "category": identity.category,
+        "brand": identity.brand,
+        "model": identity.model,
+        "normalized_name": identity.key,
+        "attributes": identity.attributes or None,
+    }
+
+
+def _chunks(items: list[Any], size: int):
+    """Yield successive `size`-length slices of `items`."""
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
 
 
 class CollectorService:
@@ -32,6 +50,10 @@ class CollectorService:
         self._eur_rates = eur_rates or EurRates()
         self._write_price_eur = write_price_eur
         self._marketplace_ids: dict[str, str] | None = None
+        # Product grouping self-disables for the session if the products upsert
+        # fails (e.g. migration 0004's unique constraint isn't applied yet), so
+        # listings keep flowing either way.
+        self._products_linkable = True
 
     def _marketplace_map(self) -> dict[str, str]:
         if self._marketplace_ids is None:
@@ -186,6 +208,11 @@ class CollectorService:
             )
             for raw in raws
         ]
+        # Group each listing under a product (one card per model across shops).
+        # Ungrouped titles get product_id = None and are shown on their own.
+        product_ids = self._resolve_product_ids(raws)
+        for raw, row in zip(raws, rows):
+            row["product_id"] = product_ids.get(raw.external_id)
         # Attach the EUR-normalized price so sorting/filtering by price is
         # currency-correct. Only when the column exists (write_price_eur), else
         # the whole insert would be rejected.
@@ -232,6 +259,113 @@ class CollectorService:
             self.db.insert("price_history", price_points, return_rows=False)
 
         return (len(raws), new, updated)
+
+    def _resolve_product_ids(self, raws: list[Any]) -> dict[str, str]:
+        """Parse each raw title into a product identity, upsert the distinct
+        products, and return external_id -> product_id for the ones we could
+        identify. Returns {} (no linking) if the products upsert isn't possible.
+        """
+        if not self._products_linkable:
+            return {}
+        key_to_product: dict[str, dict[str, Any]] = {}
+        ext_to_key: dict[str, str] = {}
+        for raw in raws:
+            identity = parse_product(raw.title)
+            if identity is None:
+                continue
+            ext_to_key[raw.external_id] = identity.key
+            key_to_product.setdefault(identity.key, _product_row(identity))
+        if not key_to_product:
+            return {}
+        try:
+            upserted = self.db.insert(
+                "products",
+                list(key_to_product.values()),
+                upsert=True,
+                on_conflict="normalized_name",
+            )
+        except Exception:
+            # Most likely the products.normalized_name unique constraint (added
+            # in migration 0004) isn't applied yet. Skip linking for this run.
+            log.warning(
+                "Product grouping disabled: products upsert failed (apply migration 0004?).",
+                exc_info=True,
+            )
+            self._products_linkable = False
+            return {}
+        key_to_id = {row["normalized_name"]: row["id"] for row in upserted}
+        return {
+            ext: key_to_id[key] for ext, key in ext_to_key.items() if key in key_to_id
+        }
+
+    def backfill_products(self) -> dict[str, int]:
+        """One-time catch-up: parse every active listing's title, create the
+        products, and link listings via product_id. New listings are linked
+        automatically on each collection run, so this is only for the backlog.
+        """
+        listings = self._all_active_listings()
+        id_to_key: dict[str, str] = {}
+        key_to_product: dict[str, dict[str, Any]] = {}
+        for item in listings:
+            identity = parse_product(item["title"])
+            if identity is None:
+                continue
+            id_to_key[item["id"]] = identity.key
+            key_to_product.setdefault(identity.key, _product_row(identity))
+
+        if not key_to_product:
+            log.info("Backfill: no listings matched a known product family.")
+            return {"listings": len(listings), "products": 0, "linked": 0}
+
+        upserted = self.db.insert(
+            "products",
+            list(key_to_product.values()),
+            upsert=True,
+            on_conflict="normalized_name",
+        )
+        key_to_id = {row["normalized_name"]: row["id"] for row in upserted}
+
+        ids_by_product: dict[str, list[str]] = {}
+        for listing_id, key in id_to_key.items():
+            product_id = key_to_id.get(key)
+            if product_id:
+                ids_by_product.setdefault(product_id, []).append(listing_id)
+
+        linked = 0
+        for product_id, listing_ids in ids_by_product.items():
+            for chunk in _chunks(listing_ids, 100):
+                self.db.update_in("listings", {"product_id": product_id}, "id", chunk)
+                linked += len(chunk)
+
+        log.info(
+            "Backfill: %d active listings, %d products, %d linked.",
+            len(listings),
+            len(key_to_id),
+            linked,
+        )
+        return {"listings": len(listings), "products": len(key_to_id), "linked": linked}
+
+    def _all_active_listings(self) -> list[dict[str, Any]]:
+        """Every active listing's id + title, paginated past PostgREST's cap."""
+        out: list[dict[str, Any]] = []
+        step = 1000
+        offset = 0
+        while True:
+            rows = self.db.select(
+                "listings",
+                {
+                    "select": "id,title",
+                    "is_active": "eq.true",
+                    "order": "id",
+                    "limit": str(step),
+                    "offset": str(offset),
+                },
+            )
+            out.extend(rows)
+            if len(rows) < step:
+                break
+            offset += step
+        return out
 
     def _existing_listings(
         self, marketplace_id: str, external_ids: list[str]

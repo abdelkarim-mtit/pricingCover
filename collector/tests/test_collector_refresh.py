@@ -14,6 +14,7 @@ class FakeDb:
     def __init__(self) -> None:
         self.listings: dict[str, dict[str, Any]] = {}
         self.inserted_listings: list[dict[str, Any]] = []
+        self.products: dict[str, dict[str, Any]] = {}
         self.logs: list[dict[str, Any]] = []
         self._seq = 0
 
@@ -35,12 +36,27 @@ class FakeDb:
                     self.listings[ext] = {**row, "id": f"id{self._seq}"}
                 out.append(self.listings[ext])
             return out if return_rows else []
+        if table == "products":
+            out = []
+            for row in rows:
+                name = row["normalized_name"]
+                if name not in self.products:
+                    self._seq += 1
+                    self.products[name] = {**row, "id": f"prod{self._seq}"}
+                out.append(self.products[name])
+            return out if return_rows else []
         if table == "collection_logs":
             self.logs.append(rows[0])
         return []
 
     def update(self, table, patch, match):
         return []
+
+    def update_in(self, table, patch, column, values):
+        if table == "listings":
+            for listing in self.listings.values():
+                if listing.get(column) in values:
+                    listing.update(patch)
 
 
 class FakeConnector:
@@ -94,3 +110,40 @@ def test_refresh_writes_price_eur_only_when_enabled():
         ["galaxy"], slugs=["shop"]
     )
     assert "price_eur" not in db2.inserted_listings[0]
+
+
+def test_refresh_links_listings_to_products():
+    db = FakeDb()
+    # Two differently-worded iPhone 13 128GB titles must share one product.
+    conn = FakeConnector([
+        _raw("a", "Apple iPhone 13 128 GB Blau"),
+        _raw("b", "iPhone 13 128GB"),
+        _raw("c", "No-Match Accessory Cable"),
+    ])
+    service = CollectorService(db, {"shop": conn})
+
+    service.run_refresh(["iphone", "cable"], slugs=["shop"])
+
+    linked = {row["external_id"]: row.get("product_id") for row in db.inserted_listings}
+    assert linked["a"] is not None
+    assert linked["a"] == linked["b"]  # same product across different titles
+    assert linked["c"] is None  # unparseable title stays ungrouped
+    assert db.products["apple iphone 13 128gb"]["brand"] == "Apple"
+
+
+def test_backfill_products_links_existing_listings():
+    db = FakeDb()
+    # Seed listings as if collected before product grouping existed.
+    db.listings = {
+        "a": {"id": "idA", "external_id": "a", "title": "Apple iPhone 13 128 GB Blau"},
+        "b": {"id": "idB", "external_id": "b", "title": "iPhone 13 128GB"},
+        "c": {"id": "idC", "external_id": "c", "title": "Mystery Gadget"},
+    }
+    service = CollectorService(db, {})
+
+    result = service.backfill_products()
+
+    assert result["listings"] == 3
+    assert result["linked"] == 2  # a + b; c unparseable
+    assert db.listings["a"]["product_id"] == db.listings["b"]["product_id"]
+    assert "product_id" not in db.listings["c"]

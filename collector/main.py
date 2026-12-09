@@ -121,6 +121,10 @@ def main() -> None:
         "refresh",
         help="Sweep every configured shop with the phone/MacBook seed queries",
     )
+    subcommands.add_parser(
+        "backfill-products",
+        help="Link existing listings to products (one-time catch-up)",
+    )
     ad_hoc = subcommands.add_parser("search", help="Run a one-off ad-hoc search")
     ad_hoc.add_argument("query", help="Search term")
     ad_hoc.add_argument("--category", default=None)
@@ -142,6 +146,9 @@ def main() -> None:
             service.run_active_searches()
         elif args.command == "refresh":
             service.run_refresh(list(REFRESH_SEED_QUERIES))
+        elif args.command == "backfill-products":
+            result = service.backfill_products()
+            logging.info("Backfill result: %s", result)
         elif args.command == "schedule":
             start_scheduler(service, settings.interval_minutes)
         elif args.command == "search":

@@ -38,7 +38,7 @@ export type ListingsKeysetPage = {
  */
 let priceColumnPromise: Promise<'price_eur' | 'price'> | null = null
 
-async function priceColumn(): Promise<'price_eur' | 'price'> {
+export async function priceColumn(): Promise<'price_eur' | 'price'> {
   if (!priceColumnPromise) {
     priceColumnPromise = (async () => {
       try {
@@ -102,11 +102,15 @@ export function sortSpec(
  * pagination: unlike offset/range, it never skips or repeats a row when the
  * collector inserts or removes listings between page loads.
  */
-export function keysetOrFilter(spec: SortSpec, cursor: ListingCursor): string {
+export function keysetOrFilter(
+  spec: SortSpec,
+  cursor: ListingCursor,
+  idColumn = 'id',
+): string {
   const op = spec.ascending ? 'gt' : 'lt'
   return (
     `${spec.column}.${op}.${cursor.value},` +
-    `and(${spec.column}.eq.${cursor.value},id.${op}.${cursor.id})`
+    `and(${spec.column}.eq.${cursor.value},${idColumn}.${op}.${cursor.id})`
   )
 }
 

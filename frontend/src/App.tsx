@@ -7,6 +7,8 @@ import { ListingDetailsPage } from './pages/ListingDetailsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MonitoringPage } from './pages/MonitoringPage'
 import { PriceHistoryPage } from './pages/PriceHistoryPage'
+import { ProductDetailsPage } from './pages/ProductDetailsPage'
+import { ProductsPage } from './pages/ProductsPage'
 import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
 
@@ -18,6 +20,8 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/products" element={<ProductsPage />} />
+          <Route path="/products/:id" element={<ProductDetailsPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/favorites" element={<FavoritesPage />} />
           <Route path="/monitoring" element={<MonitoringPage />} />

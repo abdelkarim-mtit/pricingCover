@@ -77,3 +77,18 @@ class SupabaseRest:
         )
         response.raise_for_status()
         return response.json()
+
+    def update_in(
+        self, table: str, patch: dict[str, Any], column: str, values: list[str]
+    ) -> None:
+        """Apply the same patch to every row whose `column` is in `values`."""
+        if not values:
+            return
+        quoted = ",".join(f'"{v}"' for v in values)
+        response = self._client.patch(
+            f"/{table}",
+            params={column: f"in.({quoted})"},
+            json=patch,
+            headers={"Prefer": "return=minimal"},
+        )
+        response.raise_for_status()
