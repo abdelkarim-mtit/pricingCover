@@ -57,7 +57,10 @@ export function ListingCard({
   const navigate = useNavigate()
   const { toEur } = useRates()
 
-  const eur = toEur(listing.price, listing.currency)
+  // Prefer the collector's stored price_eur (what grouping/sorting use) so the
+  // card agrees with the product view; fall back to a client-side conversion
+  // only when it is missing (brand-new listing or an unsupported currency).
+  const eur = listing.price_eur ?? toEur(listing.price, listing.currency)
   const showOriginal = eur != null && listing.currency.toUpperCase() !== 'EUR'
   const isNew = hoursSince(listing.first_seen_at) <= NEW_WINDOW_HOURS
 

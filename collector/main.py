@@ -125,6 +125,11 @@ def main() -> None:
         "backfill-products",
         help="Link existing listings to products (one-time catch-up)",
     )
+    subcommands.add_parser(
+        "backfill-prices",
+        help="Fill listings.price_eur from price + currency at current ECB rates "
+        "(no shop calls; safe to re-run)",
+    )
     ad_hoc = subcommands.add_parser("search", help="Run a one-off ad-hoc search")
     ad_hoc.add_argument("query", help="Search term")
     ad_hoc.add_argument("--category", default=None)
@@ -149,6 +154,9 @@ def main() -> None:
         elif args.command == "backfill-products":
             result = service.backfill_products()
             logging.info("Backfill result: %s", result)
+        elif args.command == "backfill-prices":
+            result = service.backfill_prices()
+            logging.info("Price backfill result: %s", result)
         elif args.command == "schedule":
             start_scheduler(service, settings.interval_minutes)
         elif args.command == "search":

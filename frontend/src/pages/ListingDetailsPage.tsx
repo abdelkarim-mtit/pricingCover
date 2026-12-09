@@ -133,7 +133,7 @@ export function ListingDetailsPage() {
             </XStack>
 
             {(() => {
-              const eur = toEur(listing.price, listing.currency)
+              const eur = listing.price_eur ?? toEur(listing.price, listing.currency)
               const showOriginal = eur != null && listing.currency.toUpperCase() !== 'EUR'
               return (
                 <YStack gap={2}>

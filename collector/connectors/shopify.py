@@ -23,6 +23,10 @@ from connectors.base import RawListing, SearchQuery
 log = logging.getLogger(__name__)
 
 _CACHE_TTL_SECONDS = 15 * 60
+# After a failed catalog load (usually the shop rate-limiting us), don't retry it
+# for the rest of a sweep — one failed shop must not get re-fetched once per seed
+# query. A fresh process (next scheduled refresh) starts with a clean slate.
+_FAILURE_COOLDOWN_SECONDS = 5 * 60
 _PAGE_SIZE = 250  # Shopify's max per page
 
 
@@ -52,6 +56,7 @@ class ShopifyConnector:
             headers={"User-Agent": "pricingCover/0.1 (personal price tracker)"},
         )
         self._cache: tuple[float, list[RawListing]] | None = None
+        self._failed_until: float = 0.0
 
     def close(self) -> None:
         self._http.close()
@@ -81,16 +86,24 @@ class ShopifyConnector:
         now = time.time()
         if self._cache is not None and now - self._cache[0] < _CACHE_TTL_SECONDS:
             return self._cache[1]
+        if now < self._failed_until:
+            # A recent load failed; serve nothing until the cooldown passes rather
+            # than re-hammering the shop for every remaining seed query.
+            return []
 
         listings: list[RawListing] = []
-        for page in range(1, self._max_pages + 1):
-            response = self._get_page(page)
-            products = response.json().get("products") or []
-            if not products:
-                break
-            for product in products:
-                listings.extend(self._parse_product(product))
-            time.sleep(0.4)  # be polite between pages
+        try:
+            for page in range(1, self._max_pages + 1):
+                response = self._get_page(page)
+                products = response.json().get("products") or []
+                if not products:
+                    break
+                for product in products:
+                    listings.extend(self._parse_product(product))
+                time.sleep(0.4)  # be polite between pages
+        except Exception:
+            self._failed_until = now + _FAILURE_COOLDOWN_SECONDS
+            raise
 
         log.info("Shopify '%s': loaded %d listings", self.slug, len(listings))
         self._cache = (now, listings)

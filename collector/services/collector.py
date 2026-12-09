@@ -345,8 +345,47 @@ class CollectorService:
         )
         return {"listings": len(listings), "products": len(key_to_id), "linked": linked}
 
-    def _all_active_listings(self) -> list[dict[str, Any]]:
-        """Every active listing's id + title, paginated past PostgREST's cap."""
+    def backfill_prices(self) -> dict[str, int]:
+        """Fill listings.price_eur for existing rows from their own price +
+        currency at current ECB rates. Unlike `refresh` this never touches the
+        shops, so it is safe to run anytime (e.g. when a shop rate-limits a
+        refresh, or just to re-normalize after rates move). New listings get
+        price_eur on collection; this catches up the backlog.
+        """
+        listings = self._all_active_listings("id,price,currency,price_eur")
+        ids_by_value: dict[float, list[str]] = {}
+        skipped = 0
+        for item in listings:
+            price = item.get("price")
+            if price is None:
+                skipped += 1
+                continue
+            value = self._eur_rates.to_eur(float(price), item.get("currency") or "EUR")
+            if value is None:  # no rate for this currency; leave price_eur as is
+                skipped += 1
+                continue
+            current = item.get("price_eur")
+            if current is not None and abs(float(current) - value) < 0.005:
+                continue  # already correct
+            ids_by_value.setdefault(value, []).append(item["id"])
+
+        updated = 0
+        # Listings sharing a price_eur are patched together (one PATCH per value).
+        for value, listing_ids in ids_by_value.items():
+            for chunk in _chunks(listing_ids, 100):
+                self.db.update_in("listings", {"price_eur": value}, "id", chunk)
+                updated += len(chunk)
+
+        log.info(
+            "Price backfill: %d active listings, %d updated, %d skipped.",
+            len(listings),
+            updated,
+            skipped,
+        )
+        return {"listings": len(listings), "updated": updated, "skipped": skipped}
+
+    def _all_active_listings(self, select: str = "id,title") -> list[dict[str, Any]]:
+        """Every active listing's chosen columns, paginated past PostgREST's cap."""
         out: list[dict[str, Any]] = []
         step = 1000
         offset = 0
@@ -354,7 +393,7 @@ class CollectorService:
             rows = self.db.select(
                 "listings",
                 {
-                    "select": "id,title",
+                    "select": select,
                     "is_active": "eq.true",
                     "order": "id",
                     "limit": str(step),

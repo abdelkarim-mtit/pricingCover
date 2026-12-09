@@ -24,6 +24,9 @@ from connectors.base import RawListing, SearchQuery
 log = logging.getLogger(__name__)
 
 _CACHE_TTL_SECONDS = 15 * 60
+# See shopify.py: after a failed load, skip this shop for the rest of the sweep
+# instead of re-fetching it once per seed query.
+_FAILURE_COOLDOWN_SECONDS = 5 * 60
 _PAGE_SIZE = 100  # Store API max per_page
 
 
@@ -47,6 +50,7 @@ class WooCommerceConnector:
             headers={"User-Agent": "pricingCover/0.1 (personal price tracker)"},
         )
         self._cache: tuple[float, list[RawListing]] | None = None
+        self._failed_until: float = 0.0
 
     def close(self) -> None:
         self._http.close()
@@ -76,21 +80,29 @@ class WooCommerceConnector:
         now = time.time()
         if self._cache is not None and now - self._cache[0] < _CACHE_TTL_SECONDS:
             return self._cache[1]
+        if now < self._failed_until:
+            # A recent load failed; serve nothing until the cooldown passes rather
+            # than re-hammering the shop for every remaining seed query.
+            return []
 
         listings: list[RawListing] = []
-        for page in range(1, self._max_pages + 1):
-            response = self._http.get(
-                f"{self._base}/wp-json/wc/store/products",
-                params={"per_page": _PAGE_SIZE, "page": page},
-            )
-            response.raise_for_status()
-            products = response.json()
-            if not isinstance(products, list) or not products:
-                break
-            for product in products:
-                parsed = self._parse_product(product)
-                if parsed is not None:
-                    listings.append(parsed)
+        try:
+            for page in range(1, self._max_pages + 1):
+                response = self._http.get(
+                    f"{self._base}/wp-json/wc/store/products",
+                    params={"per_page": _PAGE_SIZE, "page": page},
+                )
+                response.raise_for_status()
+                products = response.json()
+                if not isinstance(products, list) or not products:
+                    break
+                for product in products:
+                    parsed = self._parse_product(product)
+                    if parsed is not None:
+                        listings.append(parsed)
+        except Exception:
+            self._failed_until = now + _FAILURE_COOLDOWN_SECONDS
+            raise
 
         log.info("WooCommerce '%s': loaded %d products", self.slug, len(listings))
         self._cache = (now, listings)

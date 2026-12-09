@@ -1,4 +1,5 @@
 import httpx
+import pytest
 
 from connectors.base import SearchQuery
 from connectors.shopify import (
@@ -110,3 +111,35 @@ def test_is_accessory_keeps_real_devices():
 
 def test_strip_html():
     assert _strip_html("<p>Hello <b>world</b></p>") == "Hello world"
+
+
+def test_failed_load_is_not_refetched_for_every_seed_query(monkeypatch):
+    """A rate-limiting shop must be hit once per sweep, not once per seed query.
+
+    Regression for the 429 storm: without the failure cooldown, each of the ~10
+    refresh seed queries re-triggered the full catalog fetch (with retries),
+    multiplying the load on an already-struggling shop.
+    """
+    import connectors.shopify as shopify_mod
+
+    monkeypatch.setattr(shopify_mod.time, "sleep", lambda *a, **k: None)
+
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(429, json={})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    conn = ShopifyConnector("testshop", "https://shop.example.com", http=client)
+
+    # First seed query: every attempt is rate-limited, so the load fails.
+    with pytest.raises(httpx.HTTPStatusError):
+        conn.search(SearchQuery(query="iphone", limit=100))
+    after_first = calls["n"]
+    assert after_first > 0
+
+    # Remaining seed queries in the same sweep serve nothing without re-fetching.
+    assert conn.search(SearchQuery(query="macbook", limit=100)) == []
+    assert conn.search(SearchQuery(query="ipad", limit=100)) == []
+    assert calls["n"] == after_first  # no further network requests

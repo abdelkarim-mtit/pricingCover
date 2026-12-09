@@ -147,3 +147,35 @@ def test_backfill_products_links_existing_listings():
     assert result["linked"] == 2  # a + b; c unparseable
     assert db.listings["a"]["product_id"] == db.listings["b"]["product_id"]
     assert "product_id" not in db.listings["c"]
+
+
+class PartialRates:
+    """Converts EUR/GBP; returns None for anything else (no rate available)."""
+
+    def to_eur(self, amount: float, currency: str):
+        if currency == "EUR":
+            return round(amount, 2)
+        if currency == "GBP":
+            return round(amount * 1.15, 2)
+        return None
+
+
+def test_backfill_prices_fills_price_eur_from_currency():
+    db = FakeDb()
+    db.listings = {
+        "eur": {"id": "idE", "price": 100.0, "currency": "EUR", "price_eur": None},
+        "gbp": {"id": "idG", "price": 100.0, "currency": "GBP", "price_eur": None},
+        "done": {"id": "idD", "price": 100.0, "currency": "EUR", "price_eur": 100.0},
+        "exotic": {"id": "idX", "price": 100.0, "currency": "XYZ", "price_eur": None},
+    }
+    service = CollectorService(db, {}, eur_rates=PartialRates())
+
+    result = service.backfill_prices()
+
+    assert result["listings"] == 4
+    assert result["updated"] == 2  # eur + gbp
+    assert result["skipped"] == 1  # exotic currency has no rate
+    assert db.listings["eur"]["price_eur"] == 100.0
+    assert db.listings["gbp"]["price_eur"] == 115.0
+    assert db.listings["done"]["price_eur"] == 100.0  # already correct, untouched
+    assert db.listings["exotic"]["price_eur"] is None  # left null, not invented

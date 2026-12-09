@@ -58,7 +58,8 @@ export function DashboardPage() {
 
   // Rank the lowest-price section by EUR-converted value so a GBP listing and a
   // EUR listing compare on equal footing, then keep the eight cheapest.
-  const eurValue = (l: ListingWithMarketplace) => toEur(l.price, l.currency) ?? l.price
+  const eurValue = (l: ListingWithMarketplace) =>
+    l.price_eur ?? toEur(l.price, l.currency) ?? l.price
   const cheapestEur: ListingQuery = {
     isLoading: cheapest.isLoading,
     isError: cheapest.isError,
