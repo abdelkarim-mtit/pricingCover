@@ -21,6 +21,7 @@ import { useFavoriteIds } from '../hooks/useFavorites'
 import { useListing } from '../hooks/useListings'
 import { useRates } from '../hooks/useRates'
 import { usePriceHistory } from '../hooks/useReference'
+import { color } from '../theme/tokens'
 import { formatDate, formatPrice } from '../lib/format'
 
 function DetailRow({ label, value }: { label: string; value: ReactNode }) {
@@ -76,11 +77,11 @@ export function ListingDetailsPage() {
         gap={8}
         cursor="pointer"
         onPress={() => navigate(-1)}
-        color="$color-10"
+        color={color('muted')}
         alignSelf="flex-start"
       >
         <ArrowLeft size={16} color="currentColor" />
-        <Text color="$color-10" fontSize={14}>
+        <Text color={color('muted')} fontSize={14}>
           Back
         </Text>
       </XStack>
@@ -91,7 +92,7 @@ export function ListingDetailsPage() {
           <Card padding={0} overflow="hidden">
             <View
               height={280}
-              backgroundColor="$color-2"
+              backgroundColor={color('surfaceAlt')}
               alignItems="center"
               justifyContent="center"
             >
@@ -136,7 +137,7 @@ export function ListingDetailsPage() {
               const showOriginal = eur != null && listing.currency.toUpperCase() !== 'EUR'
               return (
                 <YStack gap={2}>
-                  <Heading level={1} color="$accent-background">
+                  <Heading level={1} color={color('accent')}>
                     {formatPrice(eur ?? listing.price, eur != null ? 'EUR' : listing.currency)}
                   </Heading>
                   {showOriginal ? (
@@ -158,8 +159,8 @@ export function ListingDetailsPage() {
 
             <Button onPress={() => window.open(listing.url, '_blank', 'noopener')}>
               <XStack alignItems="center" gap={8}>
-                <ExternalLink size={16} color="var(--pc-accent-contrast, #eff6ff)" />
-                <Text color="$accent-color" fontWeight="600">
+                <ExternalLink size={16} color={color('accentText')} />
+                <Text color={color('accentText')} fontWeight="600">
                   Open on marketplace
                 </Text>
               </XStack>
@@ -185,7 +186,7 @@ export function ListingDetailsPage() {
           {listing.description ? (
             <Card gap={8}>
               <Heading level={3}>Description</Heading>
-              <Text fontSize={14} color="$color-11">
+              <Text fontSize={14} color={color('text')}>
                 {listing.description}
               </Text>
             </Card>

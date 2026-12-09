@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Button, Card, Field, Input, Muted, Text, XStack, YStack } from '../components/ui'
+import { color } from '../theme/tokens'
 import { APP_NAME } from '../config/app'
 import { useAuth } from '../hooks/useAuth'
 import { errorMessage } from '../lib/errors'
@@ -58,16 +59,16 @@ export function LoginPage() {
       minHeight="100vh"
       alignItems="center"
       justifyContent="center"
-      backgroundColor="$background"
+      backgroundColor={color('bg')}
       padding={16}
     >
       <Card width="100%" maxWidth={380} gap={18}>
         <YStack gap={4}>
           <XStack alignItems="center" gap={6}>
-            <Text fontSize={24} fontWeight="800" color="$color">
+            <Text fontSize={24} fontWeight="800" color={color('text')}>
               pricing
             </Text>
-            <Text fontSize={24} fontWeight="800" color="$accent-background">
+            <Text fontSize={24} fontWeight="800" color={color('accent')}>
               Cover
             </Text>
           </XStack>
@@ -108,12 +109,12 @@ export function LoginPage() {
             ) : null}
 
             {error ? (
-              <Text color="$red-600" fontSize={13}>
+              <Text color={color('danger')} fontSize={13}>
                 {error}
               </Text>
             ) : null}
             {info ? (
-              <Text color="$green-600" fontSize={13}>
+              <Text color={color('success')} fontSize={13}>
                 {info}
               </Text>
             ) : null}
@@ -131,7 +132,7 @@ export function LoginPage() {
         <XStack justifyContent="center">
           <Text
             fontSize={13}
-            color="$accent-background"
+            color={color('accent')}
             cursor="pointer"
             onPress={() => {
               setError(null)

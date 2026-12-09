@@ -20,6 +20,7 @@ import { useProfile, useUpdateProfile } from '../hooks/useProfile'
 import { useMarketplaces } from '../hooks/useReference'
 import { errorMessage } from '../lib/errors'
 import { useColorScheme } from '../theme/ThemeProvider'
+import { color } from '../theme/tokens'
 import { settingsFormSchema } from '../types/forms'
 
 function PreferencesCard() {
@@ -85,12 +86,12 @@ function PreferencesCard() {
       </Field>
 
       {error ? (
-        <Text color="$red-600" fontSize={13}>
+        <Text color={color('danger')} fontSize={13}>
           {error}
         </Text>
       ) : null}
       {saved ? (
-        <Text color="$green-600" fontSize={13}>
+        <Text color={color('success')} fontSize={13}>
           Settings saved.
         </Text>
       ) : null}
@@ -164,12 +165,12 @@ function AccountCard() {
       </XStack>
 
       {error ? (
-        <Text color="$red-600" fontSize={13}>
+        <Text color={color('danger')} fontSize={13}>
           {error}
         </Text>
       ) : null}
       {done ? (
-        <Text color="$green-600" fontSize={13}>
+        <Text color={color('success')} fontSize={13}>
           Password updated.
         </Text>
       ) : null}

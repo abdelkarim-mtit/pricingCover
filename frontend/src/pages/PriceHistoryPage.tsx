@@ -12,6 +12,7 @@ import {
   XStack,
   YStack,
 } from '../components/ui'
+import { color } from '../theme/tokens'
 import { useFavorites } from '../hooks/useFavorites'
 import { usePriceHistory } from '../hooks/useReference'
 import { formatPrice, priceChangePct } from '../lib/format'
@@ -30,7 +31,7 @@ function PriceHistoryRow({ listing }: { listing: ListingWithMarketplace }) {
     <Card
       gap={12}
       cursor="pointer"
-      borderColor={{ hover: '$accent-background' }}
+      borderColor={{ hover: color('accent') }}
       onPress={() => navigate(`/listing/${listing.id}`)}
     >
       <XStack justifyContent="space-between" alignItems="flex-start" gap={12}>
@@ -41,7 +42,7 @@ function PriceHistoryRow({ listing }: { listing: ListingWithMarketplace }) {
           <Muted fontSize={12}>{listing.marketplace?.name ?? ''}</Muted>
         </YStack>
         <YStack alignItems="flex-end" gap={4}>
-          <Heading level={3} color="$accent-background">
+          <Heading level={3} color={color('accent')}>
             {formatPrice(last ?? listing.price, listing.currency)}
           </Heading>
           {changed ? (

@@ -1,5 +1,6 @@
 import { AlertTriangle, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { color } from '../theme/tokens'
 import { Button, Card, Heading, Muted, Text, View, XStack, YStack } from './ui'
 
 /** Inline notice banner, e.g. to flag that the data shown is only demo data. */
@@ -147,8 +148,8 @@ export function StatCard({
             borderRadius={10}
             alignItems="center"
             justifyContent="center"
-            backgroundColor="$color-2"
-            color="$accent-background"
+            backgroundColor={color('surfaceAlt')}
+            color={color('accent')}
           >
             <Icon size={20} color="currentColor" />
           </View>

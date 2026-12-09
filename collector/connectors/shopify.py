@@ -207,7 +207,8 @@ _ACCESSORY_KEYWORDS = (
     "ladegerät", "ladegeraet", "ladebuchse", "adapter", "bundle", "strap", "armband",
     "watch band", "watch strap", "halterung", "mount", "stylus", "pencil", "tasche",
     "sleeve", "dock", "ständer", "staender", "grip", "netzteil", "akku reparatur",
-    "display reparatur", "magsafe", "magic keyboard", "powerbank", "power bank",
+    "display reparatur", "magsafe", "magic keyboard", "smart keyboard",
+    "keyboard folio", "powerbank", "power bank",
     "airpod", "earbud", "earphone", "headphone", "kopfhörer", "kopfhoerer",
 )
 

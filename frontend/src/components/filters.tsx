@@ -1,5 +1,6 @@
 import { CATEGORIES, CONDITIONS, COUNTRIES } from '../config/app'
 import { useMarketplaces } from '../hooks/useReference'
+import { color } from '../theme/tokens'
 import { Select, Text, XStack } from './ui'
 
 /** Chip-style multi-select bound to an array of country codes. */
@@ -26,12 +27,12 @@ export function CountryCheckboxes({
             paddingHorizontal={10}
             borderRadius={999}
             borderWidth={1}
-            borderColor={active ? '$accent-background' : '$border-color'}
-            backgroundColor={active ? '$accent-background' : 'transparent'}
+            borderColor={active ? color('accent') : color('border')}
+            backgroundColor={active ? color('accent') : 'transparent'}
             cursor="pointer"
             onPress={() => toggle(country.code)}
           >
-            <Text fontSize={13} color={active ? '$accent-color' : '$color'}>
+            <Text fontSize={13} color={active ? color('accentText') : color('text')}>
               {country.flag} {country.name}
             </Text>
           </XStack>
@@ -56,7 +57,7 @@ export function MarketplaceCheckboxes({
 
   if (marketplaces.length === 0) {
     return (
-      <Text fontSize={13} color="$color-10">
+      <Text fontSize={13} color={color('muted')}>
         No marketplaces configured yet.
       </Text>
     )
@@ -74,12 +75,12 @@ export function MarketplaceCheckboxes({
             paddingHorizontal={10}
             borderRadius={999}
             borderWidth={1}
-            borderColor={active ? '$accent-background' : '$border-color'}
-            backgroundColor={active ? '$accent-background' : 'transparent'}
+            borderColor={active ? color('accent') : color('border')}
+            backgroundColor={active ? color('accent') : 'transparent'}
             cursor="pointer"
             onPress={() => toggle(marketplace.slug)}
           >
-            <Text fontSize={13} color={active ? '$accent-color' : '$color'}>
+            <Text fontSize={13} color={active ? color('accentText') : color('text')}>
               {marketplace.name}
             </Text>
           </XStack>

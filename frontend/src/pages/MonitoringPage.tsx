@@ -30,6 +30,7 @@ import {
   useSearches,
   useUpdateSearch,
 } from '../hooks/useSearches'
+import { color } from '../theme/tokens'
 import { formatDate, timeAgo } from '../lib/format'
 import type { CollectionLog, SavedSearch } from '../types/database'
 import { savedSearchFormSchema } from '../types/forms'
@@ -158,7 +159,7 @@ function SavedSearchForm({
       </XStack>
 
       {error ? (
-        <Text color="$red-600" fontSize={13}>
+        <Text color={color('danger')} fontSize={13}>
           {error}
         </Text>
       ) : null}
@@ -202,11 +203,11 @@ function SavedSearchRow({
           </XStack>
           <Muted fontSize={13}>“{search.query}”</Muted>
           {filters.length ? (
-            <Text fontSize={12} color="$color-10">
+            <Text fontSize={12} color={color('muted')}>
               {filters.join(' · ')}
             </Text>
           ) : null}
-          <Text fontSize={12} color="$color-9">
+          <Text fontSize={12} color={color('muted')}>
             Last run: {search.last_run_at ? timeAgo(search.last_run_at) : 'never'}
           </Text>
         </YStack>
@@ -228,7 +229,7 @@ function SavedSearchRow({
             cursor="pointer"
             padding={8}
             borderRadius={8}
-            backgroundColor={{ hover: '$background-hover' }}
+            backgroundColor={{ hover: color('surfaceAlt') }}
             onPress={onEdit}
           >
             <Pencil size={16} color="currentColor" />
@@ -237,7 +238,7 @@ function SavedSearchRow({
             cursor="pointer"
             padding={8}
             borderRadius={8}
-            backgroundColor={{ hover: '$background-hover' }}
+            backgroundColor={{ hover: color('surfaceAlt') }}
             onPress={() => {
               if (window.confirm(`Delete saved search “${search.name}”?`)) {
                 deleteSearch.mutate(search.id)
@@ -274,7 +275,7 @@ function CollectionLogRow({ log }: { log: CollectionLog }) {
         <Muted fontSize={12}>{log.message}</Muted>
       ) : null}
       {log.error ? (
-        <Text fontSize={12} color="$red-600">
+        <Text fontSize={12} color={color('danger')}>
           {log.error}
         </Text>
       ) : null}
@@ -310,8 +311,8 @@ export function MonitoringPage() {
           !formOpen ? (
             <Button onPress={openCreate}>
               <XStack alignItems="center" gap={8}>
-                <Plus size={16} color="var(--pc-accent-contrast, #eff6ff)" />
-                <Text color="$accent-color" fontWeight="600">
+                <Plus size={16} color={color('accentText')} />
+                <Text color={color('accentText')} fontWeight="600">
                   New search
                 </Text>
               </XStack>

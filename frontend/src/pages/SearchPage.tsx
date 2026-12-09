@@ -19,6 +19,7 @@ import {
   XStack,
   YStack,
 } from '../components/ui'
+import { color } from '../theme/tokens'
 import { useFavoriteIds } from '../hooks/useFavorites'
 import { useListingsPage } from '../hooks/useListings'
 import { useCreateSearch } from '../hooks/useSearches'
@@ -171,7 +172,7 @@ export function SearchPage() {
       {listings.isLoading ? (
         <Spinner />
       ) : listings.isError ? (
-        <Text color="$red-600">
+        <Text color={color('danger')}>
           Could not load results. Check your Supabase setup and the collector.
         </Text>
       ) : (listings.data?.total ?? 0) === 0 ? (

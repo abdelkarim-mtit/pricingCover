@@ -5,7 +5,12 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './hooks/useAuth'
 import { ThemeProvider } from './theme/ThemeProvider'
+import { installTokenCss } from './theme/tokens'
 import './index.css'
+
+// Define every --pc-* colour var from the design tokens before first paint, so
+// Tamagui components and native form controls share one palette (no FOUC).
+installTokenCss()
 
 const queryClient = new QueryClient({
   defaultOptions: {

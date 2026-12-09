@@ -2,29 +2,11 @@
  * Global styles. Tamagui themes the components; here we only reset the page and
  * style the few native form controls we use, driven by the same light/dark flag
  * (set as data-theme on <html> by the ThemeProvider).
+ *
+ * The --pc-* colour variables are NOT defined here: they come from the design
+ * tokens (src/theme/tokens.ts), injected into <head> before first paint by
+ * installTokenCss(). That keeps one single source of truth for the palette.
  */
-
-:root {
-  --pc-bg: #faf9fb;
-  --pc-surface: #ffffff;
-  --pc-text: #1c1b1e;
-  --pc-muted: #6b6975;
-  --pc-border: #dfdbe3;
-  --pc-accent: #155dfc;
-  --pc-danger: #e7000b;
-  color-scheme: light;
-}
-
-:root[data-theme='dark'] {
-  --pc-bg: #1c1b1e;
-  --pc-surface: #262529;
-  --pc-text: #faf9fb;
-  --pc-muted: #a19faa;
-  --pc-border: #54515a;
-  --pc-accent: #4f8dff;
-  --pc-danger: #ff6b6b;
-  color-scheme: dark;
-}
 
 * {
   box-sizing: border-box;

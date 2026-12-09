@@ -96,6 +96,7 @@ def test_is_accessory_catches_protectors_and_addons():
     assert _is_accessory("Revendo Glass iPhone 18 Pro Max Privacy")
     assert _is_accessory("Gebraucht - Apple iPhone Air MagSafe Batterie")
     assert _is_accessory("Outlet - Apple Magic Keyboard für iPad Pro 11")
+    assert _is_accessory("Outlet - Apple Smart Keyboard Folio iPad Pro 11, CH Layout")
     assert _is_accessory("Panzerglas Schutzfolie iPhone 15")
 
 

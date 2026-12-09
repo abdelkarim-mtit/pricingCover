@@ -14,6 +14,7 @@ import { NavLink } from 'react-router-dom'
 import { APP_NAME } from '../config/app'
 import { useAuth } from '../hooks/useAuth'
 import { useColorScheme } from '../theme/ThemeProvider'
+import { color } from '../theme/tokens'
 import { Separator, Text, XStack, YStack } from './ui'
 
 type NavEntry = { to: string; label: string; icon: LucideIcon }
@@ -37,16 +38,16 @@ function NavItem({ to, label, icon: Icon }: NavEntry) {
           paddingVertical={9}
           paddingHorizontal={12}
           borderRadius={10}
-          color={isActive ? '$accent-color' : '$color'}
+          color={isActive ? color('accentText') : color('text')}
           backgroundColor={{
-            base: isActive ? '$accent-background' : 'transparent',
-            hover: isActive ? '$accent-background' : '$background-hover',
+            base: isActive ? color('accent') : 'transparent',
+            hover: isActive ? color('accent') : color('surfaceAlt'),
           }}
           cursor="pointer"
         >
           <Icon size={18} color="currentColor" />
           <Text
-            color={isActive ? '$accent-color' : '$color'}
+            color={isActive ? color('accentText') : color('text')}
             fontWeight={isActive ? '600' : '500'}
             fontSize={14}
           >
@@ -70,14 +71,14 @@ export function Sidebar() {
       padding={16}
       gap={4}
       borderRightWidth={1}
-      borderRightColor="$border-color"
-      backgroundColor="$background"
+      borderRightColor={color('border')}
+      backgroundColor={color('bg')}
     >
       <XStack alignItems="center" gap={8} paddingHorizontal={8} paddingVertical={10}>
-        <Text fontSize={20} fontWeight="800" color="$color">
+        <Text fontSize={20} fontWeight="800" color={color('text')}>
           pricing
         </Text>
-        <Text fontSize={20} fontWeight="800" color="$accent-background">
+        <Text fontSize={20} fontWeight="800" color={color('accent')}>
           Cover
         </Text>
       </XStack>
@@ -98,9 +99,9 @@ export function Sidebar() {
         paddingVertical={9}
         paddingHorizontal={12}
         borderRadius={10}
-        color="$color"
+        color={color('text')}
         cursor="pointer"
-        backgroundColor={{ hover: '$background-hover' }}
+        backgroundColor={{ hover: color('surfaceAlt') }}
         onPress={toggle}
       >
         {scheme === 'dark' ? (
@@ -108,7 +109,7 @@ export function Sidebar() {
         ) : (
           <Moon size={18} color="currentColor" />
         )}
-        <Text color="$color" fontSize={14} fontWeight="500">
+        <Text color={color('text')} fontSize={14} fontWeight="500">
           {scheme === 'dark' ? 'Light mode' : 'Dark mode'}
         </Text>
       </XStack>
@@ -119,13 +120,13 @@ export function Sidebar() {
         paddingVertical={9}
         paddingHorizontal={12}
         borderRadius={10}
-        color="$color"
+        color={color('text')}
         cursor="pointer"
-        backgroundColor={{ hover: '$background-hover' }}
+        backgroundColor={{ hover: color('surfaceAlt') }}
         onPress={() => void signOut()}
       >
         <LogOut size={18} color="currentColor" />
-        <Text color="$color" fontSize={14} fontWeight="500">
+        <Text color={color('text')} fontSize={14} fontWeight="500">
           Sign out
         </Text>
       </XStack>
@@ -133,7 +134,7 @@ export function Sidebar() {
       {user?.email ? (
         <Text
           fontSize={12}
-          color="$color-10"
+          color={color('muted')}
           paddingHorizontal={12}
           paddingTop={4}
           numberOfLines={1}
@@ -142,7 +143,7 @@ export function Sidebar() {
         </Text>
       ) : null}
 
-      <Text fontSize={11} color="$color-9" paddingHorizontal={12} paddingTop={2}>
+      <Text fontSize={11} color={color('muted')} paddingHorizontal={12} paddingTop={2}>
         {APP_NAME}
       </Text>
     </YStack>

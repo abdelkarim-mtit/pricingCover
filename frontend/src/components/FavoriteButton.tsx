@@ -1,5 +1,6 @@
 import { Heart } from 'lucide-react'
 import { useToggleFavorite } from '../hooks/useFavorites'
+import { color } from '../theme/tokens'
 import { View } from './ui'
 
 /** Heart toggle used on listing cards and the details page. */
@@ -24,7 +25,7 @@ export function FavoriteButton({
       cursor="pointer"
       padding={6}
       borderRadius={999}
-      backgroundColor={{ hover: '$background-hover' }}
+      backgroundColor={{ hover: color('surfaceAlt') }}
       aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
     >
       <Heart

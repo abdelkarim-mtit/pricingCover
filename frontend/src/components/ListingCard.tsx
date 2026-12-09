@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { countryName } from '../config/app'
 import { formatPrice, hoursSince } from '../lib/format'
 import { useRates } from '../hooks/useRates'
+import { color } from '../theme/tokens'
 import type { ListingWithMarketplace } from '../types/database'
 import { FavoriteButton } from './FavoriteButton'
 import { Badge, Card, Heading, Text, View, XStack, YStack } from './ui'
@@ -24,7 +25,7 @@ function ListingImage({ src, alt }: { src: string | null; alt: string }) {
   return (
     <View
       width="100%"
-      backgroundColor="$color-2"
+      backgroundColor={color('surfaceAlt')}
       alignItems="center"
       justifyContent="center"
       style={{ aspectRatio: '4 / 3', overflow: 'hidden' }}
@@ -65,7 +66,7 @@ export function ListingCard({
       padding={0}
       overflow="hidden"
       cursor="pointer"
-      borderColor={{ hover: '$accent-background' }}
+      borderColor={{ hover: color('accent') }}
       onPress={() => navigate(`/listing/${listing.id}`)}
     >
       <ListingImage src={listing.image_url} alt={listing.title} />
@@ -77,7 +78,7 @@ export function ListingCard({
 
         <XStack justifyContent="space-between" alignItems="flex-start" gap={8}>
           <YStack gap={1}>
-            <Heading level={2} color="$accent-background">
+            <Heading level={2} color={color('accent')}>
               {formatPrice(eur ?? listing.price, eur != null ? 'EUR' : listing.currency)}
             </Heading>
             {showOriginal ? (

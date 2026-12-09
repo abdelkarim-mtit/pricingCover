@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { EmptyState, PageHeader } from '../components/common'
 import { ListingGrid } from '../components/ListingCard'
 import { Button, Spinner, Text, YStack } from '../components/ui'
+import { color } from '../theme/tokens'
 import { useFavorites } from '../hooks/useFavorites'
 import type { ListingWithMarketplace } from '../types/database'
 
@@ -23,7 +24,7 @@ export function FavoritesPage() {
       {favorites.isLoading ? (
         <Spinner />
       ) : favorites.isError ? (
-        <Text color="$red-600">Could not load favorites.</Text>
+        <Text color={color('danger')}>Could not load favorites.</Text>
       ) : listings.length === 0 ? (
         <EmptyState
           icon={HeartOff}
