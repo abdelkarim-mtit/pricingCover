@@ -1,0 +1,65 @@
+[
+  {
+    "_comment": "Copy this file to sources.json. Two source types: 'shopify' (keyless, works immediately — any Shopify store's public /products.json) and 'feed' (affiliate CSV/XML, needs a feed URL from your affiliate-network dashboard: Awin, Tradedoubler, Daisycon, Webgains, ...). Each entry's `slug` must match a row in the marketplaces table.",
+
+    "type": "shopify",
+    "slug": "thepihut",
+    "name": "The Pi Hut",
+    "domain": "https://thepihut.com",
+    "currency": "GBP",
+    "country_code": "GB"
+  },
+  {
+    "type": "feed",
+    "slug": "mediamarkt-de",
+    "name": "MediaMarkt DE",
+    "feed_url": "https://productdata.awin.com/datafeed/download/apikey/YOUR_KEY/...csv.gz",
+    "format": "csv",
+    "country_code": "DE",
+    "delimiter": ",",
+    "field_map": {
+      "external_id": "aw_product_id",
+      "title": "product_name",
+      "url": "aw_deep_link",
+      "price": "search_price",
+      "currency": "currency",
+      "image_url": "merchant_image_url",
+      "description": "description",
+      "category": "merchant_category",
+      "condition": "condition"
+    }
+  },
+  {
+    "slug": "backmarket-de",
+    "name": "Back Market DE",
+    "feed_url": "https://productdata.awin.com/datafeed/download/apikey/YOUR_KEY/...csv.gz",
+    "format": "csv",
+    "country_code": "DE",
+    "field_map": {
+      "external_id": "aw_product_id",
+      "title": "product_name",
+      "url": "aw_deep_link",
+      "price": "search_price",
+      "currency": "currency",
+      "image_url": "merchant_image_url",
+      "condition": "condition"
+    }
+  },
+  {
+    "slug": "coolblue-nl",
+    "name": "Coolblue NL",
+    "feed_url": "https://feed.example-network.com/coolblue-nl.xml",
+    "format": "xml",
+    "country_code": "NL",
+    "xml_item_tag": "product",
+    "field_map": {
+      "external_id": "id",
+      "title": "name",
+      "url": "link",
+      "price": "price",
+      "currency": "currency",
+      "image_url": "image_link",
+      "description": "description"
+    }
+  }
+]

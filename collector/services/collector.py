@@ -1,0 +1,278 @@
+"""Orchestrates a collection run: fetch, normalize, dedupe, track prices, log."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from connectors.base import Connector, SearchQuery
+from services.normalize import infer_category, to_listing_row
+from services.rates import EurRates
+from services.supabase_client import SupabaseRest
+from services.util import now_iso
+
+log = logging.getLogger(__name__)
+
+
+class CollectorService:
+    def __init__(
+        self,
+        db: SupabaseRest,
+        connectors: dict[str, Connector],
+        *,
+        max_results: int = 100,
+        eur_rates: EurRates | None = None,
+        write_price_eur: bool = False,
+    ) -> None:
+        self.db = db
+        self.connectors = connectors
+        self.max_results = max_results
+        # EUR normalization: only write price_eur when the column exists (see
+        # main.build_service), otherwise PostgREST would reject every insert.
+        self._eur_rates = eur_rates or EurRates()
+        self._write_price_eur = write_price_eur
+        self._marketplace_ids: dict[str, str] | None = None
+
+    def _marketplace_map(self) -> dict[str, str]:
+        if self._marketplace_ids is None:
+            rows = self.db.select("marketplaces", {"select": "id,slug"})
+            self._marketplace_ids = {row["slug"]: row["id"] for row in rows}
+        return self._marketplace_ids
+
+    def run_active_searches(self) -> None:
+        """Run every saved search that has monitoring enabled."""
+        searches = self.db.select(
+            "searches", {"select": "*", "is_active": "eq.true"}
+        )
+        if not searches:
+            log.info("No active saved searches to run.")
+            return
+        log.info("Running %d active saved search(es).", len(searches))
+        for search in searches:
+            self.run_search(search)
+
+    def run_refresh(
+        self, queries: list[str], slugs: list[str] | None = None
+    ) -> dict[str, int]:
+        """Sweep every configured shop with a set of seed queries.
+
+        Independent of saved searches, this keeps the catalog fresh so new/old
+        browsing and price history actually accumulate over time. One log row is
+        written for the whole sweep to keep the activity feed readable.
+        """
+        started_at = now_iso()
+        slugs = slugs or list(self.connectors.keys())
+        marketplaces = self._marketplace_map()
+
+        found = new = updated = 0
+        errors: list[str] = []
+        for query in queries:
+            for slug in slugs:
+                connector = self.connectors.get(slug)
+                marketplace_id = marketplaces.get(slug)
+                if connector is None or marketplace_id is None:
+                    continue
+                try:
+                    raws = connector.search(
+                        SearchQuery(query=query, limit=self.max_results)
+                    )
+                    page_found, page_new, page_updated = self._persist(
+                        raws, marketplace_id, None
+                    )
+                    found += page_found
+                    new += page_new
+                    updated += page_updated
+                except Exception as exc:  # one shop/query failing must not stop the sweep
+                    log.exception("Refresh failed on '%s' for '%s'", slug, query)
+                    errors.append(f"{slug}/{query}: {exc}")
+
+        status = "success"
+        if errors:
+            status = "error" if found == 0 else "partial"
+        self._write_log(
+            search_id=None,
+            status=status,
+            found=found,
+            new=new,
+            updated=updated,
+            started_at=started_at,
+            error="; ".join(errors) or None,
+        )
+        log.info(
+            "Refresh: %d found, %d new, %d updated (%s)", found, new, updated, status
+        )
+        return {"found": found, "new": new, "updated": updated}
+
+    def run_search(self, search: dict[str, Any]) -> dict[str, int]:
+        started_at = now_iso()
+        # No marketplaces pinned => sweep every configured source (not just eBay,
+        # which is usually disabled). This makes saved-search monitoring actually
+        # hit the shops instead of silently collecting nothing.
+        slugs = search.get("marketplaces") or list(self.connectors.keys())
+        marketplaces = self._marketplace_map()
+
+        found = new = updated = 0
+        errors: list[str] = []
+
+        for slug in slugs:
+            connector = self.connectors.get(slug)
+            marketplace_id = marketplaces.get(slug)
+            if connector is None or marketplace_id is None:
+                errors.append(f"no connector/marketplace configured for '{slug}'")
+                continue
+            try:
+                query = SearchQuery(
+                    query=search["query"],
+                    category=search.get("category"),
+                    countries=search.get("countries") or [],
+                    min_price=search.get("min_price"),
+                    max_price=search.get("max_price"),
+                    condition=search.get("condition"),
+                    limit=self.max_results,
+                )
+                raws = connector.search(query)
+                page_found, page_new, page_updated = self._persist(
+                    raws, marketplace_id, search.get("category")
+                )
+                found += page_found
+                new += page_new
+                updated += page_updated
+            except Exception as exc:  # keep one source's failure from killing the run
+                log.exception("Search failed on '%s'", slug)
+                errors.append(f"{slug}: {exc}")
+
+        status = "success"
+        if errors:
+            status = "error" if found == 0 else "partial"
+
+        self._write_log(
+            search_id=search.get("id"),
+            status=status,
+            found=found,
+            new=new,
+            updated=updated,
+            started_at=started_at,
+            error="; ".join(errors) or None,
+        )
+        if search.get("id"):
+            self.db.update("searches", {"last_run_at": now_iso()}, {"id": search["id"]})
+
+        log.info(
+            "Search '%s': %d found, %d new, %d updated (%s)",
+            search.get("name") or search.get("query"),
+            found,
+            new,
+            updated,
+            status,
+        )
+        return {"found": found, "new": new, "updated": updated}
+
+    def _persist(
+        self, raws: list[Any], marketplace_id: str, category_default: str | None
+    ) -> tuple[int, int, int]:
+        if not raws:
+            return (0, 0, 0)
+
+        external_ids = [raw.external_id for raw in raws]
+        existing = self._existing_listings(marketplace_id, external_ids)
+
+        seen_at = now_iso()
+        rows = [
+            to_listing_row(
+                raw,
+                marketplace_id,
+                infer_category(raw.title, raw.category_hint or category_default),
+                seen_at,
+            )
+            for raw in raws
+        ]
+        # Attach the EUR-normalized price so sorting/filtering by price is
+        # currency-correct. Only when the column exists (write_price_eur), else
+        # the whole insert would be rejected.
+        if self._write_price_eur:
+            for raw, row in zip(raws, rows):
+                row["price_eur"] = self._eur_rates.to_eur(raw.price, raw.currency)
+
+        upserted = self.db.insert(
+            "listings",
+            rows,
+            upsert=True,
+            on_conflict="marketplace_id,external_id",
+        )
+        upserted_by_ext = {row["external_id"]: row for row in upserted}
+
+        new = updated = 0
+        price_points: list[dict[str, Any]] = []
+        for raw in raws:
+            current = upserted_by_ext.get(raw.external_id)
+            if current is None:
+                continue
+            previous = existing.get(raw.external_id)
+            if previous is None:
+                new += 1
+                price_points.append(
+                    {
+                        "listing_id": current["id"],
+                        "price": raw.price,
+                        "currency": raw.currency,
+                    }
+                )
+            else:
+                updated += 1
+                if float(previous["price"]) != float(raw.price):
+                    price_points.append(
+                        {
+                            "listing_id": current["id"],
+                            "price": raw.price,
+                            "currency": raw.currency,
+                        }
+                    )
+
+        if price_points:
+            self.db.insert("price_history", price_points, return_rows=False)
+
+        return (len(raws), new, updated)
+
+    def _existing_listings(
+        self, marketplace_id: str, external_ids: list[str]
+    ) -> dict[str, dict[str, Any]]:
+        if not external_ids:
+            return {}
+        quoted = ",".join(f'"{ext}"' for ext in external_ids)
+        rows = self.db.select(
+            "listings",
+            {
+                "select": "id,external_id,price",
+                "marketplace_id": f"eq.{marketplace_id}",
+                "external_id": f"in.({quoted})",
+            },
+        )
+        return {row["external_id"]: row for row in rows}
+
+    def _write_log(
+        self,
+        *,
+        search_id: str | None,
+        status: str,
+        found: int,
+        new: int,
+        updated: int,
+        started_at: str,
+        error: str | None,
+    ) -> None:
+        self.db.insert(
+            "collection_logs",
+            [
+                {
+                    "search_id": search_id,
+                    "status": status,
+                    "items_found": found,
+                    "items_new": new,
+                    "items_updated": updated,
+                    "started_at": started_at,
+                    "finished_at": now_iso(),
+                    "error": error,
+                }
+            ],
+            return_rows=False,
+        )

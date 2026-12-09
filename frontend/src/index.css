@@ -1,0 +1,111 @@
+/*
+ * Global styles. Tamagui themes the components; here we only reset the page and
+ * style the few native form controls we use, driven by the same light/dark flag
+ * (set as data-theme on <html> by the ThemeProvider).
+ */
+
+:root {
+  --pc-bg: #faf9fb;
+  --pc-surface: #ffffff;
+  --pc-text: #1c1b1e;
+  --pc-muted: #6b6975;
+  --pc-border: #dfdbe3;
+  --pc-accent: #155dfc;
+  --pc-danger: #e7000b;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --pc-bg: #1c1b1e;
+  --pc-surface: #262529;
+  --pc-text: #faf9fb;
+  --pc-muted: #a19faa;
+  --pc-border: #54515a;
+  --pc-accent: #4f8dff;
+  --pc-danger: #ff6b6b;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+}
+
+/* Native form controls shared across the app. */
+.pc-input,
+.pc-textarea,
+.pc-select {
+  width: 100%;
+  font: inherit;
+  color: var(--pc-text);
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pc-textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.pc-input::placeholder,
+.pc-textarea::placeholder {
+  color: var(--pc-muted);
+}
+
+.pc-input:focus,
+.pc-textarea:focus,
+.pc-select:focus {
+  border-color: var(--pc-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc-accent) 25%, transparent);
+}
+
+.pc-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pc-accent);
+  cursor: pointer;
+}
+
+/* Lightweight CSS spinner. */
+.pc-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--pc-border);
+  border-top-color: var(--pc-accent);
+  border-radius: 50%;
+  animation: pc-spin 0.7s linear infinite;
+}
+
+@keyframes pc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Thin, theme-aware scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--pc-border) transparent;
+}

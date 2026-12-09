@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  pricingCover collector — macOS LaunchAgent.
+
+  Runs the `refresh` sweep (phone/MacBook seed queries across every configured
+  shop) once at load and then every hour, so new/old browsing and price history
+  accumulate on their own. Logs go to ~/Library/Logs/pricingcover-collector.log.
+
+  Install:
+    cp collector/deploy/com.pricingcover.collector.plist ~/Library/LaunchAgents/
+    launchctl load -w ~/Library/LaunchAgents/com.pricingcover.collector.plist
+  Stop:
+    launchctl unload -w ~/Library/LaunchAgents/com.pricingcover.collector.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.pricingcover.collector</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/abdelkarimomarmtit/Developer/Personal/pricingCover/collector/.venv/bin/python</string>
+    <string>main.py</string>
+    <string>refresh</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/abdelkarimomarmtit/Developer/Personal/pricingCover/collector</string>
+
+  <key>StartInterval</key>
+  <integer>3600</integer>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/Users/abdelkarimomarmtit/Library/Logs/pricingcover-collector.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/abdelkarimomarmtit/Library/Logs/pricingcover-collector.log</string>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

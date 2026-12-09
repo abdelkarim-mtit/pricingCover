@@ -1,0 +1,34 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+# Affiliate feed sources may embed network API keys
+collector/sources.json
+
+# Node
+node_modules/
+dist/
+*.local
+.vite/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Local data / cache
+*.sqlite
+*.sqlite3
+collector/data/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Playwright
+.playwright-mcp/
