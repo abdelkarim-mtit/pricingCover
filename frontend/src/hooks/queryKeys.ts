@@ -1,10 +1,14 @@
-import type { ListingFilters } from '../services/listings'
+import type { ListingCursor, ListingFilters } from '../services/listings'
 
 /** Centralized TanStack Query keys so invalidation stays consistent. */
 export const queryKeys = {
   listings: (filters: ListingFilters) => ['listings', filters] as const,
-  listingsPage: (filters: ListingFilters, page: number, pageSize: number) =>
-    ['listings-page', filters, page, pageSize] as const,
+  listingsKeyset: (
+    filters: ListingFilters,
+    cursor: ListingCursor | null,
+    pageSize: number,
+  ) => ['listings-keyset', filters, cursor, pageSize] as const,
+  listingsCount: (filters: ListingFilters) => ['listings-count', filters] as const,
   listing: (id: string) => ['listing', id] as const,
   favorites: ['favorites'] as const,
   favoriteIds: ['favorite-ids'] as const,

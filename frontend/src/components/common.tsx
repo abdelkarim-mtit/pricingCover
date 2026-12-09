@@ -84,39 +84,37 @@ export function EmptyState({
   )
 }
 
-/** Previous / next pager with a "page X of Y" summary. */
-export function Pagination({
+/**
+ * Previous / next pager for keyset pagination. There is no "page X of Y" because
+ * keyset paging walks a cursor rather than an offset; we show the current page
+ * number and, when known, the total result count for context.
+ */
+export function KeysetPager({
   page,
-  pageSize,
   total,
-  onPageChange,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onNext,
 }: {
   page: number
-  pageSize: number
-  total: number
-  onPageChange: (page: number) => void
+  total?: number
+  hasPrev: boolean
+  hasNext: boolean
+  onPrev: () => void
+  onNext: () => void
 }) {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
   return (
     <XStack justifyContent="space-between" alignItems="center" gap={12} flexWrap="wrap">
       <Muted fontSize={13}>
-        Page {page + 1} of {totalPages} · {total} result{total === 1 ? '' : 's'}
+        Page {page + 1}
+        {total != null ? ` · ${total} result${total === 1 ? '' : 's'}` : ''}
       </Muted>
       <XStack gap={8}>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page <= 0}
-          onPress={() => onPageChange(page - 1)}
-        >
+        <Button variant="secondary" size="sm" disabled={!hasPrev} onPress={onPrev}>
           Previous
         </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page + 1 >= totalPages}
-          onPress={() => onPageChange(page + 1)}
-        >
+        <Button variant="secondary" size="sm" disabled={!hasNext} onPress={onNext}>
           Next
         </Button>
       </XStack>

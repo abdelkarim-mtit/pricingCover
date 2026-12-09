@@ -21,9 +21,12 @@ export type ListingFilters = {
   limit?: number
 }
 
-export type ListingsPage = {
+/** A keyset cursor: the sort value + unique id of the last row on a page. */
+export type ListingCursor = { value: string | number; id: string }
+
+export type ListingsKeysetPage = {
   listings: ListingWithMarketplace[]
-  total: number
+  nextCursor: ListingCursor | null
 }
 
 /**
@@ -78,16 +81,33 @@ function applyListingFilters<T extends ListingFilterBuilder<T>>(
   return query
 }
 
-function orderColumn(
+export type SortSpec = { column: string; ascending: boolean }
+
+/** The column + direction PostgREST should order by for a given sort choice. */
+export function sortSpec(
   sort: ListingSort | undefined,
   priceCol: 'price_eur' | 'price',
-): [string, { ascending: boolean }] {
-  if (sort === 'price_asc') return [priceCol, { ascending: true }]
-  if (sort === 'price_desc') return [priceCol, { ascending: false }]
-  if (sort === 'oldest') return ['first_seen_at', { ascending: true }]
-  if (sort === 'recent') return ['last_seen_at', { ascending: false }]
+): SortSpec {
+  if (sort === 'price_asc') return { column: priceCol, ascending: true }
+  if (sort === 'price_desc') return { column: priceCol, ascending: false }
+  if (sort === 'oldest') return { column: 'first_seen_at', ascending: true }
+  if (sort === 'recent') return { column: 'last_seen_at', ascending: false }
   // Default 'new': the moment a listing was first discovered, newest first.
-  return ['first_seen_at', { ascending: false }]
+  return { column: 'first_seen_at', ascending: false }
+}
+
+/**
+ * The PostgREST `.or(...)` clause that returns only rows *after* `cursor` in the
+ * sort order, using `id` as the unique tiebreaker. This is keyset (cursor)
+ * pagination: unlike offset/range, it never skips or repeats a row when the
+ * collector inserts or removes listings between page loads.
+ */
+export function keysetOrFilter(spec: SortSpec, cursor: ListingCursor): string {
+  const op = spec.ascending ? 'gt' : 'lt'
+  return (
+    `${spec.column}.${op}.${cursor.value},` +
+    `and(${spec.column}.eq.${cursor.value},id.${op}.${cursor.id})`
+  )
 }
 
 /** Fetch active listings with optional filters (no pagination). */
@@ -100,39 +120,60 @@ export async function fetchListings(
     filters,
     priceCol,
   )
-  const [column, options] = orderColumn(filters.sort, priceCol)
+  const spec = sortSpec(filters.sort, priceCol)
   const { data, error } = await filtered
-    .order(column, options)
+    .order(spec.column, { ascending: spec.ascending })
+    .order('id', { ascending: spec.ascending })
     .limit(filters.limit ?? 60)
   if (error) throw error
   return (data ?? []) as unknown as ListingWithMarketplace[]
 }
 
-/** Fetch one page of active listings plus the total count for the paginator. */
-export async function fetchListingsPage(
+/** One keyset page: up to `pageSize` rows plus the cursor to fetch the next. */
+export async function fetchListingsKeyset(
   filters: ListingFilters,
-  page: number,
+  cursor: ListingCursor | null,
   pageSize: number,
-): Promise<ListingsPage> {
+): Promise<ListingsKeysetPage> {
   const priceCol = await priceColumn()
-  const filtered = applyListingFilters(
+  const spec = sortSpec(filters.sort, priceCol)
+  let query = applyListingFilters(
+    supabase.from('listings').select(LISTING_SELECT).eq('is_active', true),
+    filters,
+    priceCol,
+  )
+  if (cursor) query = query.or(keysetOrFilter(spec, cursor))
+  // Fetch one extra row to learn whether a further page exists.
+  const { data, error } = await query
+    .order(spec.column, { ascending: spec.ascending })
+    .order('id', { ascending: spec.ascending })
+    .limit(pageSize + 1)
+  if (error) throw error
+  const rows = (data ?? []) as unknown as ListingWithMarketplace[]
+  const hasMore = rows.length > pageSize
+  const listings = hasMore ? rows.slice(0, pageSize) : rows
+  const last = listings[listings.length - 1]
+  const nextCursor =
+    hasMore && last
+      ? { value: (last as Record<string, unknown>)[spec.column] as string | number, id: last.id }
+      : null
+  return { listings, nextCursor }
+}
+
+/** Total active listings matching the filters — shown for context, not paging. */
+export async function fetchListingsCount(filters: ListingFilters): Promise<number> {
+  const priceCol = await priceColumn()
+  const query = applyListingFilters(
     supabase
       .from('listings')
-      .select(LISTING_SELECT, { count: 'exact' })
+      .select('id', { count: 'exact', head: true })
       .eq('is_active', true),
     filters,
     priceCol,
   )
-  const [column, options] = orderColumn(filters.sort, priceCol)
-  const from = page * pageSize
-  const { data, error, count } = await filtered
-    .order(column, options)
-    .range(from, from + pageSize - 1)
+  const { count, error } = await query
   if (error) throw error
-  return {
-    listings: (data ?? []) as unknown as ListingWithMarketplace[],
-    total: count ?? 0,
-  }
+  return count ?? 0
 }
 
 /** Fetch a single listing by id, including its marketplace. */

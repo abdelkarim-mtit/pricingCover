@@ -1,6 +1,6 @@
 import { SearchX } from 'lucide-react'
 import { useState } from 'react'
-import { EmptyState, PageHeader, Pagination } from '../components/common'
+import { EmptyState, KeysetPager, PageHeader } from '../components/common'
 import {
   CategorySelect,
   ConditionSelect,
@@ -21,7 +21,7 @@ import {
 } from '../components/ui'
 import { color } from '../theme/tokens'
 import { useFavoriteIds } from '../hooks/useFavorites'
-import { useListingsPage } from '../hooks/useListings'
+import { useKeysetPager } from '../hooks/useListings'
 import { useCreateSearch } from '../hooks/useSearches'
 import type { ListingFilters, ListingSort } from '../services/listings'
 
@@ -36,15 +36,13 @@ export function SearchPage() {
   const [maxPrice, setMaxPrice] = useState('')
   const [sort, setSort] = useState<ListingSort>('new')
   const [applied, setApplied] = useState<ListingFilters>({ sort: 'new' })
-  const [page, setPage] = useState(0)
 
-  const listings = useListingsPage(applied, page, PAGE_SIZE)
+  const pager = useKeysetPager(applied, PAGE_SIZE)
   const favoriteIds = useFavoriteIds()
   const createSearch = useCreateSearch()
   const favoriteSet = new Set(favoriteIds.data ?? [])
 
   const apply = () => {
-    setPage(0)
     setApplied({
       query: query.trim() || undefined,
       category,
@@ -169,13 +167,13 @@ export function SearchPage() {
         </form>
       </Card>
 
-      {listings.isLoading ? (
+      {pager.isLoading ? (
         <Spinner />
-      ) : listings.isError ? (
+      ) : pager.isError ? (
         <Text color={color('danger')}>
           Could not load results. Check your Supabase setup and the collector.
         </Text>
-      ) : (listings.data?.total ?? 0) === 0 ? (
+      ) : pager.listings.length === 0 ? (
         <EmptyState
           icon={SearchX}
           title="No listings match"
@@ -183,15 +181,14 @@ export function SearchPage() {
         />
       ) : (
         <YStack gap={16}>
-          <ListingGrid
-            listings={listings.data?.listings ?? []}
-            favoriteIds={favoriteSet}
-          />
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={listings.data?.total ?? 0}
-            onPageChange={setPage}
+          <ListingGrid listings={pager.listings} favoriteIds={favoriteSet} />
+          <KeysetPager
+            page={pager.page}
+            total={pager.total}
+            hasPrev={pager.hasPrev}
+            hasNext={pager.hasNext}
+            onPrev={pager.prev}
+            onNext={pager.next}
           />
         </YStack>
       )}

@@ -1,10 +1,10 @@
 import { Activity, Heart, Package, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { NoticeBanner, PageHeader, StatCard } from '../components/common'
+import { KeysetPager, NoticeBanner, PageHeader, StatCard } from '../components/common'
 import { ListingGrid } from '../components/ListingCard'
 import { Button, Heading, Muted, Spinner, XStack, YStack } from '../components/ui'
 import { useFavoriteIds } from '../hooks/useFavorites'
-import { AUTO_REFRESH_MS, useListings } from '../hooks/useListings'
+import { AUTO_REFRESH_MS, useKeysetPager, useListings } from '../hooks/useListings'
 import { useRates } from '../hooks/useRates'
 import { useDashboardStats } from '../hooks/useReference'
 import type { ListingWithMarketplace } from '../types/database'
@@ -48,11 +48,11 @@ export function DashboardPage() {
   const stats = useDashboardStats(refresh)
   const favoriteIds = useFavoriteIds()
   const { toEur } = useRates()
-  const latest = useListings({ sort: 'new', limit: 8 }, refresh)
+  const arrivals = useKeysetPager({ sort: 'new' }, 8, refresh)
   const cheapest = useListings({ sort: 'price_asc', limit: 60 }, refresh)
 
   const favoriteSet = new Set(favoriteIds.data ?? [])
-  const isDemoData = (latest.data ?? []).some((l) =>
+  const isDemoData = arrivals.listings.some((l) =>
     l.external_id?.startsWith('sample-'),
   )
 
@@ -94,12 +94,28 @@ export function DashboardPage() {
         <StatCard label="Active monitors" value={stats.data?.activeSearches ?? '—'} icon={Activity} />
       </XStack>
 
-      <ListingSection
-        title="New arrivals"
-        query={latest}
-        favoriteIds={favoriteSet}
-        emptyText="No listings yet. Run the collector to populate the database."
-      />
+      <YStack gap={12}>
+        <Heading level={2}>New arrivals</Heading>
+        {arrivals.isLoading ? (
+          <Spinner />
+        ) : arrivals.isError ? (
+          <Muted>Could not load listings. Check your Supabase setup and the collector.</Muted>
+        ) : arrivals.listings.length === 0 ? (
+          <Muted>No listings yet. Run the collector to populate the database.</Muted>
+        ) : (
+          <>
+            <ListingGrid listings={arrivals.listings} favoriteIds={favoriteSet} />
+            <KeysetPager
+              page={arrivals.page}
+              total={arrivals.total}
+              hasPrev={arrivals.hasPrev}
+              hasNext={arrivals.hasNext}
+              onPrev={arrivals.prev}
+              onNext={arrivals.next}
+            />
+          </>
+        )}
+      </YStack>
 
       <ListingSection
         title="Lowest prices"
